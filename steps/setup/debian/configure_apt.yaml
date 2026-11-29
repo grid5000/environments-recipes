@@ -17,12 +17,12 @@
           deb $${deb_mirror_uri}  $${release}-updates $${deb_components}
           deb-src $${deb_mirror_uri} $${release}-updates $${deb_components}
       - test:
-        - exec_in: test "$${release}" == "buster"
+        - exec_in: test "$${release}" == "bullseye"
         - append_in:
           - /etc/apt/sources.list
           - |
-            deb http://archive.debian.org/debian-security $${release}/updates $${deb_components}
-            deb-src http://archive.debian.org/debian-security $${release}/updates $${deb_components}
+            deb http://archive.debian.org/debian-security $${release}-security $${deb_components}
+            deb-src http://archive.debian.org/debian-security $${release}-security $${deb_components}
         - append_in:
         # cf. https://lists.debian.org/debian-devel-announce/2019/07/msg00004.html
           - /etc/apt/sources.list
