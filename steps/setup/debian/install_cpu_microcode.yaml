@@ -1,0 +1,19 @@
+- install_cpu_microcode_packages:
+  - apt-get_in: install intel-microcode amd64-microcode
+
+- configure_cpu_microcode:
+  - exec_in: |
+      # AMD microcode configuration
+      sed -i 's/^#AMD64UCODE_INITRAMFS=/AMD64UCODE_INITRAMFS=/' /etc/default/amd64-microcode
+      sed -i 's/^AMD64UCODE_INITRAMFS=.*/AMD64UCODE_INITRAMFS=early/' /etc/default/amd64-microcode
+
+      # Intel microcode configuration
+      sed -i 's/^#IUCODE_TOOL_INITRAMFS=/IUCODE_TOOL_INITRAMFS=/' /etc/default/intel-microcode
+      sed -i 's/^IUCODE_TOOL_INITRAMFS=.*/IUCODE_TOOL_INITRAMFS=yes/' /etc/default/intel-microcode
+
+      sed -i 's/^#IUCODE_TOOL_SCANCPUS=/IUCODE_TOOL_SCANCPUS=/' /etc/default/intel-microcode
+      sed -i 's/^IUCODE_TOOL_SCANCPUS=.*/IUCODE_TOOL_SCANCPUS=no/' /etc/default/intel-microcode
+
+      # Ensure extra options are commented out
+      grep -q '^#IUCODE_TOOL_EXTRA_OPTIONS=' /etc/default/intel-microcode &&
+      ! grep -q '^[[:space:]]*IUCODE_TOOL_EXTRA_OPTIONS=' /etc/default/intel-microcode
