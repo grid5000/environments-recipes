@@ -25,7 +25,11 @@ in {
     gnupg
   ];
 
-  system.stateVersion = nixos_version;
+  # The stateVersion should be changed only after a successful upgrade to a new NixOS version, and not before
+  # "Most users should never change this value after the initial install, for any reason, even if you’ve upgraded your system to a new NixOS release"
+  # c.f. https://search.nixos.org/options?query=system.StateVersion&type=options#show=option%253Asystem.stateVersion
+  # For G5K, changing it after a major upgrade ensures that we use all default options from the last NixOS release
+  system.stateVersion = "26.11";
 
   # Workaround G5K: Ensure compatibility with all clusters
   # Standard NixOS: hardware is defined via a specific hardware-configuration.nix per machine
