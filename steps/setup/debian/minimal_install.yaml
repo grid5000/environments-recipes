@@ -2,5 +2,16 @@
 - set_root_password:
   - exec_in: echo -n 'root:$${root_password}' | chpasswd
 
+- pin_kernel_for_bullseye:
+  - test:
+    - exec_in: test "$${release}" == "bullseye"
+    - append_in:
+      - /etc/apt/preferences.d/kernel-pin.pref
+      - |
+        Package: linux-image-amd64 linux-image-5.10.* linux-headers-amd64 linux-headers-5.10.*
+        Pin: version 5.10.223-1
+        Pin-Priority: 1001
+    - exec_out: true
+
 - upgrade_system:
   - apt-get_in: dist-upgrade
