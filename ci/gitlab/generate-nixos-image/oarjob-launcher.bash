@@ -34,6 +34,8 @@ ssh ajenkins@nancy 'find public/environments/pipelines/ -type d -mtime +14 -empt
 
 echo "Copying environment to home ($TARGET_DIR) directory of ajenkins@nancy..."
 ssh ajenkins@nancy "mkdir -p $TARGET_DIR"
+# -L (a.k.a. --copy-links) is required because the build output is a symlink to the Nix store,
+# which lives on the /nix tmpfs mount; without -L rsync would just copy the dangling link.
 rsync -rLv result/ ajenkins@nancy:"$TARGET_DIR/"
 
 # If the user has specified a custom postinstall url, also generate a dsc with it.
