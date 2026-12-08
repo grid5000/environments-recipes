@@ -29,13 +29,24 @@
     # Rebuild with `nixos-rebuild --flake /etc/nixos#default switch`
     # Nix CLI automatically resolves `legacyPackages.${currentSystem}.nixosConfigurations.default`
     # This allows #default to works for any system architecture
-    legacyPackages = forAllSystems (system: {
-      nixosConfigurations.default = nixpkgs.lib.nixosSystem {
+    legacyPackages = forAllSystems (system: let
+      defaultConfig = nixpkgs.lib.nixosSystem {
         inherit system;
         specialArgs = {inherit inputs;};
         modules = [
           ./configuration.nix
         ];
+      };
+    in {
+      nixosConfigurations = {
+        default = defaultConfig;
+        # Allow rebuild inside a VM with `nixos-rebuild --flake /etc/nixos#default-vm test`
+        default-vm = {
+          config =
+            (defaultConfig.extendModules {
+              modules = [./vm.nix];
+            }).config.virtualisation.vmVariant;
+        };
       };
     });
   };
