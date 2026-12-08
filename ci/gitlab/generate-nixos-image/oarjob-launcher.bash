@@ -28,9 +28,9 @@ source .env
 
 TARGET_DIR="$HOME/public/environments/pipelines/$CI_PIPELINE_ID-$CI_COMMIT_SHORT_SHA"
 
-echo "Removing old environments... (DISABLED)"
-#find public/environments/pipelines/ -type f -mtime +14 -print -delete
-#find public/environments/pipelines/ -type d -mtime +14 -empty -print -delete
+echo "Removing old environments..."
+ssh ajenkins@nancy 'find public/environments/pipelines/ -type f -mtime +14 -print -delete'
+ssh ajenkins@nancy 'find public/environments/pipelines/ -type d -mtime +14 -empty -print -delete'
 
 echo "Copying environment to home ($TARGET_DIR) directory of ajenkins@nancy..."
 ssh ajenkins@nancy "mkdir -p $TARGET_DIR"
