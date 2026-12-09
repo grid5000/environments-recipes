@@ -75,6 +75,9 @@ setup:
   - install_g5k_checks
   - configure_oar_node
   - configure_g5k_std_system
+  - configure_ubuntu_std
+  - set_g5k_networkd_hostname_hook
+  - disable_ubuntu_services
   - set_and_clear_var_log
 
 export:

@@ -1,0 +1,14 @@
+# Fixes of the std variant specific to the Ubuntu packages and installer
+
+- disable_cxl_monitor:
+  # the cxl package of noble is built without libtracefs, "cxl monitor" always
+  # fails, disabled like ndctl-monitor by a systemd preset
+  - exec_in: systemctl disable cxl-monitor.service
+  - exec_in: mkdir -pm 755 /etc/systemd/system-preset
+  - write_in:
+    - /etc/systemd/system-preset/10-cxl.preset
+    - disable cxl-monitor.service
+- remove_installer_netplan:
+  # left by the autoinstall (ens3 of the build VM), g5k-postinstall writes
+  # /etc/netplan/01-netcfg.yaml at deployment
+  - exec_in: rm -f /etc/netplan/50-cloud-init.yaml

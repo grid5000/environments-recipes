@@ -1,0 +1,44 @@
+# Disable the services of the Ubuntu server installation that a Debian std node
+# does not run: desktop, cloud and Canonical services, network managers other
+# than systemd-networkd, and outgoing requests at boot (pollinate, motd-news,
+# ubuntu-advantage). The units are disabled, not masked: users with sudo-g5k
+# can still start them.
+- ubuntu_services_to_disable: >-
+    apport.service apport-autoreport.path apport-autoreport.timer
+    apport-forward.socket
+    avahi-daemon.service avahi-daemon.socket
+    ModemManager.service
+    multipathd.service multipathd.socket
+    pollinate.service
+    ua-timer.timer ua-reboot-cmds.service ubuntu-advantage.service
+    motd-news.timer
+    update-notifier-download.timer update-notifier-motd.timer
+    fwupd-refresh.timer
+    thermald.service
+    open-vm-tools.service vgauth.service
+    gpu-manager.service
+    lxd-installer.socket
+    ufw.service
+    wpa_supplicant.service
+    snapd.service snapd.socket snapd.seeded.service snapd.apparmor.service
+    snapd.autoimport.service snapd.core-fixup.service
+    snapd.recovery-chooser-trigger.service snapd.snap-repair.timer
+    snapd.system-shutdown.service
+
+- disable_ubuntu_services:
+  # units that do not exist are ignored, the list holds for several releases
+  - exec_in: |
+      for u in $${ubuntu_services_to_disable}; do
+        if systemctl cat "$u" >/dev/null 2>&1; then
+          systemctl disable "$u"
+        else
+          echo "$u not installed, skipped"
+        fi
+      done
+  - exec_in: |
+      for u in $${ubuntu_services_to_disable}; do
+        if [ "$(systemctl is-enabled "$u" 2>/dev/null)" = enabled ]; then
+          echo "$u still enabled" >&2
+          exit 1
+        fi
+      done
