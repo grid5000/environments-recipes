@@ -1,0 +1,90 @@
+# Configure the OAR client of the std variant without puppet: same files as
+# puppet class env::std::configure_oar_client, secrets read from hiera
+- oar_files_dir: $${kameleon_data_dir}/setup/puppet/modules/env/files/std/oar
+- g5k_hiera_dir: $${kameleon_data_dir}/setup/hiera/hieradata
+- g5k_hiera_tmp: /tmp/g5k-hiera.yaml
+
+- import_hiera:
+  # same hierarchy as puppet: common.yaml (admins only), else empty defaults
+  - pipe:
+    - exec_local: |
+        if [ -f "$${g5k_hiera_dir}/common.yaml" ]; then
+          cat "$${g5k_hiera_dir}/common.yaml"
+        else
+          echo "hiera common.yaml not found, using empty defaults.yaml: no OAR keys, default root password" >&2
+          cat "$${g5k_hiera_dir}/defaults.yaml"
+        fi
+    - exec_in: cat - > $${g5k_hiera_tmp}
+  - exec_in: chmod 600 $${g5k_hiera_tmp}
+- install_oar_files:
+  - exec_in: install -d -o root -g root -m 0755 /var/lib/oar/checklogs
+  - exec_in: install -d -o oar -g oar -m 0755 /var/lib/oar/.ssh
+  - local2in:
+    - $${oar_files_dir}/oar_sshclient_config
+    - /var/lib/oar/.ssh/config
+  - local2in:
+    - $${oar_files_dir}/batch_job_bashrc
+    - /var/lib/oar/.batch_job_bashrc
+  - local2in:
+    - $${oar_files_dir}/etc/security/access.conf
+    - /etc/security/access.conf
+  - local2in:
+    - $${oar_files_dir}/var/lib/oar/access.conf
+    - /var/lib/oar/access.conf
+  - local2in:
+    - $${oar_files_dir}/oar_sshd_config
+    - /etc/oar/sshd_config
+  - local2in:
+    - $${oar_files_dir}/oar-node-service
+    - /etc/oar/oar-node-service
+  - local2in:
+    - $${oar_files_dir}/pam_oar_adopt
+    - /usr/local/sbin/pam_oar_adopt
+  - exec_in: chown oar:oar /var/lib/oar/.ssh/config /var/lib/oar/.batch_job_bashrc
+  - exec_in: chmod 0644 /var/lib/oar/.ssh/config /etc/security/access.conf /var/lib/oar/access.conf /etc/oar/sshd_config
+  - exec_in: chmod 0755 /var/lib/oar/.batch_job_bashrc /etc/oar/oar-node-service /usr/local/sbin/pam_oar_adopt
+  - exec_in: sed -i -E 's/^#?COMPUTE_THREAD_SIBLINGS=.*/COMPUTE_THREAD_SIBLINGS="yes"/' /etc/oar/oar.conf
+- install_oar_keys:
+  - exec_in: |
+      hiera_oar() {
+        ruby -ryaml -e 'print YAML.load_file(ARGV[0])["env::std::oar::ssh"][ARGV[1]].to_s' $${g5k_hiera_tmp} "$1"
+      }
+      for k in oar_ssh_host_dsa_key oar_ssh_host_rsa_key; do
+        hiera_oar $k > /etc/oar/$k
+        hiera_oar ${k}_pub > /etc/oar/$k.pub
+        chmod 0600 /etc/oar/$k /etc/oar/$k.pub
+      done
+      hiera_oar oar_authorized_keys > /var/lib/oar/.ssh/authorized_keys
+      hiera_oar oarnodesetting_ssh_key > /var/lib/oar/.ssh/oarnodesetting_ssh.key
+      hiera_oar oarnodesetting_ssh_key_pub > /var/lib/oar/.ssh/oarnodesetting_ssh.key.pub
+      chown oar:oar /var/lib/oar/.ssh/authorized_keys /var/lib/oar/.ssh/oarnodesetting_ssh.key*
+      chmod 0644 /var/lib/oar/.ssh/authorized_keys /var/lib/oar/.ssh/oarnodesetting_ssh.key.pub
+      chmod 0600 /var/lib/oar/.ssh/oarnodesetting_ssh.key
+- set_std_root_password:
+  # an empty hash in hiera keeps the password set by configure_system
+  - exec_in: |
+      h=$(ruby -ryaml -e 'print YAML.load_file(ARGV[0])["env::std::misc::rootpwd"].to_s' $${g5k_hiera_tmp})
+      if [ -n "$h" ]; then usermod -p "$h" root; fi
+- remove_hiera:
+  - exec_in: rm -f $${g5k_hiera_tmp}
+- configure_oar_pam:
+  - local2in:
+    - $${oar_files_dir}/etc/pam.d/common-session
+    - /etc/pam.d/common-session
+  - local2in:
+    - $${oar_files_dir}/etc/pam.d/common-session-noninteractive
+    - /etc/pam.d/common-session-noninteractive
+  - local2in:
+    - $${oar_files_dir}/etc/pam.d/sudo-i
+    - /etc/pam.d/sudo-i
+  # std branch of puppet template env/nfs/ldap/common-account.erb
+  - write_in:
+    - /etc/pam.d/common-account
+    - |
+      account sufficient      pam_exec.so quiet debug stdout /usr/local/sbin/pam_oar_adopt -a
+      account sufficient      pam_access.so accessfile=/etc/security/access.conf
+      account required        pam_access.so accessfile=/var/lib/oar/access.conf
+
+      account sufficient      pam_ldap.so
+      account required        pam_unix.so
+  - exec_in: chmod 0644 /etc/pam.d/common-session /etc/pam.d/common-session-noninteractive /etc/pam.d/sudo-i /etc/pam.d/common-account

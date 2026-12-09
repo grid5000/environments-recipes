@@ -52,6 +52,9 @@ global:
     util-linux-extra prometheus-node-exporter
     prometheus-node-exporter-collectors smartmontools kexec-tools dkms
 
+  # no oar package for noble yet, use the trixie one (perl only)
+  g5k_oar_suite: trixie
+
   # Grid'5000 Kadeploy environment parameters
   # no bridged netplan nor hpc support in g5k-postinstall yet
   g5k_postinst_script: g5k-postinstall --net netplan --fstab nfs --restrict-user std --disk-aliases
@@ -67,7 +70,9 @@ bootstrap:
 
 setup:
   - "@base"
+  - install_g5k_std_packages
   - disable_ndctl_monitor
+  - configure_oar_node
   - set_and_clear_var_log
 
 export:

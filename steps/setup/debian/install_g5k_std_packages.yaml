@@ -1,0 +1,44 @@
+# Install the Grid'5000 packages of the std variant (OAR client, sudo-g5k,
+# g5k-subnets) from packages.grid5000.fr, without puppet.
+- g5k_packages_uri: http://packages.grid5000.fr/deb
+- g5k_keyring: /usr/share/keyrings/grid5000-archive-key.gpg
+# OAR has no package for every distribution, its suite is chosen by the recipe
+- g5k_oar_suite: $${release}
+- g5k_oar_version: 2.5.10~g5k32-3
+- g5k_sudo_g5k_version: 1.13
+- g5k_subnets_version: 1.5
+
+- add_g5k_keyring:
+  - apt-get_in: install gnupg curl
+  - download_file_in:
+    - "http://packages.grid5000.fr/grid5000-archive-key.gpg"
+    - $${g5k_keyring}
+- add_g5k_std_apt_sources:
+  - write_in:
+    - /etc/apt/sources.list.d/oar.list
+    - |
+      deb [signed-by=$${g5k_keyring}] $${g5k_packages_uri}/oar/$${g5k_oar_suite}/ /
+  - write_in:
+    - /etc/apt/sources.list.d/sudo-g5k.list
+    - |
+      deb [signed-by=$${g5k_keyring}] $${g5k_packages_uri}/sudo-g5k/ /
+  - write_in:
+    - /etc/apt/sources.list.d/g5k-subnets.list
+    - |
+      deb [signed-by=$${g5k_keyring}] $${g5k_packages_uri}/g5k-subnets/ /
+  - write_in:
+    - /etc/apt/preferences.d/oar.pref
+    - |
+      Package: liboar-perl oar-common oar-node
+      Pin: version $${g5k_oar_version}
+      Pin-Priority: 1001
+  - apt-get_in: -o Acquire::Check-Valid-Until=false update
+- install_g5k_std_packages:
+  - apt-get_in: install liboar-perl=$${g5k_oar_version} oar-common=$${g5k_oar_version} oar-node=$${g5k_oar_version}
+  - apt-get_in: install sudo-g5k=$${g5k_sudo_g5k_version} g5k-subnets=$${g5k_subnets_version}
+- install_sudo_g5k_key:
+  # notification key of sudo-g5k, same file as puppet env::std::install_sudog5k
+  - local2in:
+    - $${kameleon_data_dir}/setup/puppet/modules/env/files/std/sudo-g5k/id_rsa_sudo-g5k
+    - /etc/sudo-g5k/id_rsa_sudo-g5k
+  - exec_in: chmod 0600 /etc/sudo-g5k/id_rsa_sudo-g5k
