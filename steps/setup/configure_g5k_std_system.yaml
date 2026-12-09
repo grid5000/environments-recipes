@@ -1,0 +1,107 @@
+# System configuration of the std variant without puppet: same files as the
+# puppet classes env::std::*, for systemd based distributions
+- puppet_files_dir: $${kameleon_data_dir}/setup/puppet/modules/env/files
+- std_files_dir: $${puppet_files_dir}/std
+- initramfs_update_cmd: update-initramfs -u -k all
+
+- add_g5kcode_to_path:
+  - exec_in: install -d -m 0700 /root/.ssh
+  - write_in:
+    - /etc/profile.d/g5kcode.sh
+    - export PATH=\$PATH:/grid5000/code/bin
+- log_outgoing_traffic:
+  # puppet hooks this script in /etc/network/if-pre-up.d, which does not exist
+  # without ifupdown, a oneshot unit loads the rules before the network instead
+  - local2in:
+    - $${std_files_dir}/net_access/iptables
+    - /usr/local/sbin/g5k-log-outgoing-traffic
+  - exec_in: chmod 0755 /usr/local/sbin/g5k-log-outgoing-traffic
+  - write_in:
+    - /etc/systemd/system/g5k-log-outgoing-traffic.service
+    - |
+      [Unit]
+      Description=Log outgoing traffic leaving Grid'5000
+      Before=network-pre.target
+      Wants=network-pre.target
+
+      [Service]
+      Type=oneshot
+      ExecStart=/bin/sh /usr/local/sbin/g5k-log-outgoing-traffic
+
+      [Install]
+      WantedBy=multi-user.target
+  - exec_in: systemctl enable g5k-log-outgoing-traffic.service
+  - local2in:
+    - $${std_files_dir}/net_access/syslog_iptables.conf
+    - /etc/rsyslog.d/syslog_iptables.conf
+  - exec_in: chmod 0644 /etc/rsyslog.d/syslog_iptables.conf
+- fix_swap:
+  # bug 17842
+  - local2in:
+    - $${std_files_dir}/fix_swap/fix_swap.service
+    - /etc/systemd/system/fix_swap.service
+  - exec_in: systemctl enable fix_swap.service
+- disable_lvm_pvscan:
+  # bug 9453
+  - local2in:
+    - $${std_files_dir}/lvm/lvm.conf
+    - /etc/lvm/lvm.conf
+  - exec_in: $${initramfs_update_cmd}
+- configure_g5k_disk_manager_backend:
+  - exec_in: install -d -m 0755 /usr/local/libexec /usr/local/lib/g5k
+  - local2in:
+    - $${std_files_dir}/g5k-manager/lib/g5k-manager.rb
+    - /usr/local/lib/g5k/g5k-manager.rb
+  - local2in:
+    - $${std_files_dir}/g5k-manager/g5k-disk-manager-backend
+    - /usr/local/libexec/g5k-disk-manager-backend
+  - local2in:
+    - $${std_files_dir}/g5k-manager/g5k-disk-manager-backend.service
+    - /etc/systemd/system/g5k-disk-manager-backend.service
+  - exec_in: chmod 0755 /usr/local/lib/g5k/g5k-manager.rb /usr/local/libexec/g5k-disk-manager-backend
+  - exec_in: systemctl enable g5k-disk-manager-backend.service
+- configure_nvidia_reset_mig:
+  - local2in:
+    - $${std_files_dir}/nvidia_configure/nvidia-reset-mig
+    - /usr/local/bin/nvidia-reset-mig
+  - local2in:
+    - $${std_files_dir}/nvidia_configure/nvidia-reset-mig.service
+    - /etc/systemd/system/nvidia-reset-mig.service
+  - exec_in: chmod 0755 /usr/local/bin/nvidia-reset-mig
+  - exec_in: systemctl enable nvidia-reset-mig.service
+- enable_cpupower_with_performance_governor:
+  # same files as puppet env::base::enable_cpupower_with_performance_governor,
+  # cpupower comes from linux-tools-generic
+  - local2in:
+    - $${puppet_files_dir}/base/cpupower/cpupower-service
+    - /usr/local/sbin/cpupower-service
+  - exec_in: chmod 0755 /usr/local/sbin/cpupower-service
+  - local2in:
+    - $${puppet_files_dir}/base/cpupower/default
+    - /etc/default/cpupower
+  - local2in:
+    - $${puppet_files_dir}/base/cpupower/cpupower.service
+    - /etc/systemd/system/cpupower.service
+  - exec_in: systemctl enable cpupower.service
+- configure_prometheus_node_exporter:
+  # same file as puppet env::big::install_prometheus_exporters
+  - local2in:
+    - $${puppet_files_dir}/big/prometheus/prometheus-node-exporter.default
+    - /etc/default/prometheus-node-exporter
+- configure_smartd:
+  # same configuration as puppet env::big::install_smartd (smartmontools 7.4
+  # like trixie, bug 18116)
+  - exec_in: mkdir -p /etc/systemd/system/smartd.service.d
+  - write_in:
+    - /etc/systemd/system/smartd.service.d/override.conf
+    - |
+      [Service]
+      ExecStartPre=mkdir -p /dev/discs
+  - exec_in: |
+      sed -i 's|^DEVICESCAN .*|DEVICESCAN -d nvme -d scsi -d ata -d sat -n standby -m root -M exec /usr/share/smartmontools/smartd-runner|' /etc/smartd.conf
+  - exec_in: grep -q '^DEVICESCAN -d nvme ' /etc/smartd.conf
+  - exec_in: |
+      grep -qx 'smartd_opts="--quit=nodev0"' /etc/default/smartmontools || echo 'smartd_opts="--quit=nodev0"' >> /etc/default/smartmontools
+- disable_libvirt_default_network:
+  # no virbr0 at boot, as in debian std
+  - exec_in: rm -f /etc/libvirt/qemu/networks/autostart/default.xml

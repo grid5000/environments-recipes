@@ -74,6 +74,7 @@ setup:
   - disable_ndctl_monitor
   - install_g5k_checks
   - configure_oar_node
+  - configure_g5k_std_system
   - set_and_clear_var_log
 
 export:
