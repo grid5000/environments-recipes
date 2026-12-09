@@ -1,0 +1,52 @@
+- install_cpu_microcode_packages:
+  - apt-get_in: install intel-microcode amd64-microcode
+
+- configure_cpu_microcode:
+  - exec_in: |
+      (
+        fail() {
+          echo "ERROR: $2" >&2
+          exit "$1"
+        }
+
+        # AMD microcode configuration
+        sed -i 's/^#AMD64UCODE_INITRAMFS=/AMD64UCODE_INITRAMFS=/' /etc/default/amd64-microcode \
+          || fail "$?" "Failed to uncomment AMD64UCODE_INITRAMFS"
+
+        sed -i 's/^AMD64UCODE_INITRAMFS=.*/AMD64UCODE_INITRAMFS=early/' /etc/default/amd64-microcode \
+          || fail "$?" "Failed to set AMD64UCODE_INITRAMFS=early"
+
+        grep -Fqx 'AMD64UCODE_INITRAMFS=early' /etc/default/amd64-microcode \
+          || fail "$?" "Verification failed: expected AMD64UCODE_INITRAMFS=early in /etc/default/amd64-microcode"
+
+        # Intel microcode configuration
+        sed -i 's/^#IUCODE_TOOL_INITRAMFS=/IUCODE_TOOL_INITRAMFS=/' /etc/default/intel-microcode \
+          || fail "$?" "Failed to uncomment IUCODE_TOOL_INITRAMFS"
+
+        sed -i 's/^IUCODE_TOOL_INITRAMFS=.*/IUCODE_TOOL_INITRAMFS=yes/' /etc/default/intel-microcode \
+          || fail "$?" "Failed to set IUCODE_TOOL_INITRAMFS=yes"
+
+        grep -Fqx 'IUCODE_TOOL_INITRAMFS=yes' /etc/default/intel-microcode \
+          || fail "$?" "Verification failed: expected IUCODE_TOOL_INITRAMFS=yes in /etc/default/intel-microcode"
+
+        sed -i 's/^#IUCODE_TOOL_SCANCPUS=/IUCODE_TOOL_SCANCPUS=/' /etc/default/intel-microcode \
+          || fail "$?" "Failed to uncomment IUCODE_TOOL_SCANCPUS"
+
+        sed -i 's/^IUCODE_TOOL_SCANCPUS=.*/IUCODE_TOOL_SCANCPUS=no/' /etc/default/intel-microcode \
+          || fail "$?" "Failed to set IUCODE_TOOL_SCANCPUS=no"
+
+        grep -Fqx 'IUCODE_TOOL_SCANCPUS=no' /etc/default/intel-microcode \
+          || fail "$?" "Verification failed: expected IUCODE_TOOL_SCANCPUS=no in /etc/default/intel-microcode"
+
+        # Ensure extra options are commented out
+        grep -q '^#IUCODE_TOOL_EXTRA_OPTIONS=' /etc/default/intel-microcode \
+          || fail "$?" "Verification failed: expected a commented IUCODE_TOOL_EXTRA_OPTIONS in /etc/default/intel-microcode"
+
+        if grep -q '^[[:space:]]*IUCODE_TOOL_EXTRA_OPTIONS=' /etc/default/intel-microcode; then
+          fail 1 "Verification failed: IUCODE_TOOL_EXTRA_OPTIONS must not be enabled"
+        else
+          ret=$?
+          [ "$ret" -eq 1 ] \
+            || fail "$ret" "Failed to check IUCODE_TOOL_EXTRA_OPTIONS in /etc/default/intel-microcode"
+        fi
+      )
