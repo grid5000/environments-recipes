@@ -1,0 +1,30 @@
+# Build and install g5k-checks from its git repository, for distributions
+# without a g5k-checks package on packages.grid5000.fr. The repository is not
+# public: the sources are fetched on the host, with its ssh credentials.
+- g5k_checks_git_url: git@gitlab.inria.fr:grid5000/g5k-checks.git
+# branch or tag, the hostname fix for ubuntu is not released yet
+- g5k_checks_git_ref: master
+- g5k_checks_build_dir: /tmp/g5k-checks
+
+- install_ipmitool:
+  # ipmitool is required by g5k-checks
+  - apt-get_in: install ipmitool
+  - exec_in: grep -qx ipmi_si /etc/modules || echo ipmi_si >> /etc/modules
+  - exec_in: grep -qx ipmi_devintf /etc/modules || echo ipmi_devintf >> /etc/modules
+- build_g5k_checks:
+  - apt-get_in: install build-essential devscripts equivs git rake ruby-rspec
+  - exec_in: install -d $${g5k_checks_build_dir}
+  # base64, the pipe alias is not known to be binary safe
+  - pipe:
+    - exec_local: git archive --remote=$${g5k_checks_git_url} --format=tar $${g5k_checks_git_ref} | base64
+    - exec_in: base64 -d | tar -C $${g5k_checks_build_dir} -xf -
+  - exec_in: test -x $${g5k_checks_build_dir}/build.sh
+  - exec_in: cd $${g5k_checks_build_dir} && ./build.sh
+- install_g5k_checks:
+  - apt-get_in: install $${g5k_checks_build_dir}/build/g5k-checks_*.deb
+  - local2in:
+    - $${kameleon_data_dir}/setup/puppet/modules/env/files/std/g5kchecks/g5k-checks.conf
+    - /etc/g5k-checks.conf
+- clean_g5k_checks_build:
+  - apt-get_in: purge g5k-checks-build-deps
+  - exec_in: rm -rf $${g5k_checks_build_dir}

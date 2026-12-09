@@ -72,6 +72,7 @@ setup:
   - "@base"
   - install_g5k_std_packages
   - disable_ndctl_monitor
+  - install_g5k_checks
   - configure_oar_node
   - set_and_clear_var_log
 
