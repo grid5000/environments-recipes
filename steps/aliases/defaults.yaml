@@ -210,3 +210,11 @@ configure-system-fs-chroot_in:
   - on_setup_clean:
       - exec_out: *2
 
+# Set a parameter in a flat key/value configuration file
+file-set_in:
+  - exec_in: |
+      __file_set <<'KAMELEON_FILE_SET_ARGS'
+      @1
+      @2
+      @3
+      KAMELEON_FILE_SET_ARGS

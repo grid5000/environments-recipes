@@ -1,0 +1,18 @@
+- install_cpu_microcode_packages:
+  - apt-get_in: install intel-microcode amd64-microcode
+
+- configure_cpu_microcode:
+  - file-set_in:
+    - /etc/default/amd64-microcode
+    - AMD64UCODE_INITRAMFS
+    - "early"
+
+  - file-set_in:
+    - /etc/default/intel-microcode
+    - IUCODE_TOOL_INITRAMFS
+    - "yes"
+
+  - file-set_in:
+    - /etc/default/intel-microcode
+    - IUCODE_TOOL_SCANCPUS
+    - "no"

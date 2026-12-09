@@ -109,3 +109,186 @@ function __find_free_port() {
 }
 
 export -f __find_free_port
+
+# Set a parameter in a flat key/value configuration file.
+# Read filename, parameter name and parameter value from stdin.
+function __file_set() (
+    set -o pipefail
+
+    fail() {
+        printf 'ERROR: %s\n' "$*" >&2
+        exit 1
+    }
+
+    # Read arguments without shell interpretation
+    IFS= read -r filename || fail "Missing filename"
+    IFS= read -r parameter || fail "Missing parameter"
+    IFS= read -r value || fail "Missing value"
+
+    if IFS= read -r extra; then
+        fail "Multiline arguments are not supported"
+    fi
+
+    # Remove leading and trailing spaces and tabs
+    trim() {
+        local s=$1
+        s="${s#"${s%%[![:blank:]]*}"}"
+        s="${s%"${s##*[![:blank:]]}"}"
+        printf '%s' "$s"
+    }
+
+    # Normalize arguments for comparison only
+    key=$(trim "$parameter")
+    expected=$(trim "$value")
+
+    # Validate parameter name
+    [[ -n $key ]] \
+        || fail "Parameter name cannot be empty"
+
+    [[ $key != *'='* ]] \
+        || fail "Parameter name cannot contain '=': $parameter"
+
+    [[ $key != *'#'* ]] \
+        || fail "Parameter name cannot contain '#': $parameter"
+
+    # Check that the configuration file is readable
+    [[ -f $filename && -r $filename ]] \
+        || fail "Cannot read file: $filename"
+
+    # Determine which line needs to be modified
+    find_action() {
+        CONF_KEY="$key" CONF_VALUE="$expected" awk '
+
+            function trim(s) {
+                sub(/^[[:blank:]]+/, "", s)
+                sub(/[[:blank:]]+$/, "", s)
+                return s
+            }
+
+            BEGIN {
+                wanted_key = ENVIRON["CONF_KEY"]
+                wanted_value = ENVIRON["CONF_VALUE"]
+
+                active_count = 0
+                commented_count = 0
+                matching_count = 0
+            }
+
+            {
+                line = $0
+
+                # Detect and temporarily remove the comment marker
+                commented = (line ~ /^[[:blank:]]*#/)
+
+                if (commented)
+                    sub(/^[[:blank:]]*#/, "", line)
+
+                # Ignore lines without a key/value separator
+                pos = index(line, "=")
+
+                if (pos == 0)
+                    next
+
+                # Extract parameter name and value
+                name = trim(substr(line, 1, pos - 1))
+                value = trim(substr(line, pos + 1))
+
+                # Force string comparisons using the "x" prefix
+                if ("x" name != "x" wanted_key)
+                    next
+
+                # Process active directives
+                if (!commented) {
+                    active_count++
+                    active_line = NR
+                    active_value = value
+                    next
+                }
+
+                # Process commented directives
+                commented_count++
+                commented_line = NR
+
+                if ("x" value == "x" wanted_value) {
+                    matching_count++
+                    matching_line = NR
+                }
+            }
+
+            END {
+                # Multiple active directives are ambiguous
+                if (active_count > 1)
+                    exit 2
+
+                # Give priority to active directives
+                if (active_count == 1) {
+                    if ("x" active_value == "x" wanted_value)
+                        print "noop"
+                    else
+                        print active_line
+
+                # Uncomment a unique matching directive
+                } else if (matching_count == 1) {
+                    print matching_line
+
+                # Uncomment a unique commented directive
+                } else if (commented_count == 1) {
+                    print commented_line
+
+                # Otherwise, append a new directive
+                } else {
+                    print "append"
+                }
+            }
+
+        ' < "$filename"
+    }
+
+    # Determine the action to perform
+    action=$(find_action) \
+        || fail "Cannot select a unique directive for $key in $filename"
+
+    case "$action" in
+        noop)
+            exit 0
+            ;;
+
+        append)
+            # Ensure the file ends with a newline
+            if [[ -s $filename ]]; then
+                last=$(tail -c 1 -- "$filename") \
+                    || fail "Cannot read end of $filename"
+
+                if [[ -n $last ]]; then
+                    printf '\n' >> "$filename" \
+                        || fail "Cannot append to $filename"
+                fi
+            fi
+
+            # Append the new directive
+            printf '%s=%s\n' "$parameter" "$value" >> "$filename" \
+                || fail "Cannot append $key to $filename"
+            ;;
+
+        *)
+            # Escape special characters in the sed replacement
+            replacement=$(printf '%s=%s' "$parameter" "$value" \
+                | sed 's/[\\&|]/\\&/g') \
+                || fail "Cannot escape replacement for $key"
+
+            # Replace the selected line
+            sed -i --follow-symlinks -- \
+                "${action}s|.*|${replacement}|" "$filename" \
+                || fail "Cannot update $key in $filename"
+            ;;
+    esac
+
+    # Verify the expected configuration
+    action=$(find_action) \
+        || fail "Cannot verify $key in $filename"
+
+    [[ $action == noop ]] \
+        || fail "Expected $parameter=$value in $filename"
+)
+
+export -f __file_set
