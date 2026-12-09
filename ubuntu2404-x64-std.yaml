@@ -50,14 +50,17 @@ global:
     traceroute valgrind vim virtinst virtualenv wget xauth xstow xz-utils zsh
     libpam-ldapd libnss-ldapd nscd rsyslog iptables lvm2 bridge-utils
     util-linux-extra prometheus-node-exporter
-    prometheus-node-exporter-collectors smartmontools kexec-tools dkms
+    prometheus-node-exporter-collectors smartmontools kexec-tools dkms rdma-core
+    ibverbs-providers rdmacm-utils infiniband-diags ibverbs-utils qperf ibacm
+    opa-address-resolution opa-fastfabric libopamgt0
 
   # no oar package for noble yet, use the trixie one (perl only)
   g5k_oar_suite: trixie
 
   # Grid'5000 Kadeploy environment parameters
-  # no bridged netplan nor hpc support in g5k-postinstall yet
-  g5k_postinst_script: g5k-postinstall --net netplan --fstab nfs --restrict-user std --disk-aliases
+  # no bridged netplan in g5k-postinstall yet, --net hpc is ignored with
+  # netplan until its netplan support is merged in g5k-postinstall
+  g5k_postinst_script: g5k-postinstall --net netplan --net hpc --fstab nfs --restrict-user std --disk-aliases
   # Disable cgroup v2 and force cgroup v1 - Bug #12723 and #18205
   g5k_kernel_params: "modprobe.blacklist=nouveau systemd.unified_cgroup_hierarchy=false systemd.legacy_systemd_cgroup_controller=true SYSTEMD_CGROUP_ENABLE_LEGACY_FORCE=1"
   # QEMU options
@@ -76,6 +79,7 @@ setup:
   - configure_oar_node
   - configure_g5k_std_system
   - configure_ubuntu_std
+  - configure_g5k_rdma
   - set_g5k_networkd_hostname_hook
   - disable_ubuntu_services
   - set_and_clear_var_log

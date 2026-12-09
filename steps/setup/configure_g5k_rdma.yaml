@@ -1,0 +1,30 @@
+# RDMA, InfiniBand and Omni-Path support, same configuration as the puppet
+# classes env::base::configure_ip_over_infiniband, configure_omnipath and
+# unlimited_memlock_for_infiniband (packages listed in the recipe). The IPoIB
+# addresses are set at deployment by g5k-postinstall --net hpc.
+
+- override_ibacm:
+  # keeps ibacm.service out of the failed state without IB (bug 13013)
+  - exec_in: mkdir -p /etc/systemd/system/ibacm.service.d
+  - write_in:
+    - /etc/systemd/system/ibacm.service.d/override.conf
+    - |
+      [Service]
+      Type=exec
+      ExecStart=
+      ExecStart=-/usr/sbin/ibacm --systemd
+- disable_opa_vnic:
+  # opa_vnic is not available and not required, rdma-load-modules@opa fails
+  # with it
+  - exec_in: test -f /etc/rdma/modules/opa.conf
+  - exec_in: sed -i 's/opa_vnic/# opa_vnic/g' /etc/rdma/modules/opa.conf
+- fix_psm2_rdma_naming:
+  # bug 13470
+  - write_in:
+    - /lib/udev/rules.d/60-rdma-persistent-naming.rules
+    - ACTION=="add", SUBSYSTEM=="infiniband", PROGRAM="rdma_rename %k NAME_KERNEL"
+- unlimited_memlock:
+  # bug 7183
+  - local2in:
+    - $${kameleon_data_dir}/setup/puppet/modules/env/files/base/tuning/grid5000-memlock.conf
+    - /etc/security/limits.d/grid5000-memlock.conf
