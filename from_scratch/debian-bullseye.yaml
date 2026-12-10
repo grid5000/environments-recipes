@@ -13,7 +13,10 @@ global:
   distrib: debian
   release: bullseye
   release_number: 11
+  deb_mirror_hostname: archive.debian.org
   deb_backports_uri: http://archive.debian.org/debian
+  deb_security_hostname: archive.debian.org
+  deb_security_directory: /debian-security
 
 bootstrap:
   - "@base"
