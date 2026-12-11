@@ -47,28 +47,6 @@
     - $${std_files_dir}/lvm/lvm.conf
     - /etc/lvm/lvm.conf
   - exec_in: $${initramfs_update_cmd}
-- configure_g5k_disk_manager_backend:
-  - exec_in: install -d -m 0755 /usr/local/libexec /usr/local/lib/g5k
-  - local2in:
-    - $${std_files_dir}/g5k-manager/lib/g5k-manager.rb
-    - /usr/local/lib/g5k/g5k-manager.rb
-  - local2in:
-    - $${std_files_dir}/g5k-manager/g5k-disk-manager-backend
-    - /usr/local/libexec/g5k-disk-manager-backend
-  - local2in:
-    - $${std_files_dir}/g5k-manager/g5k-disk-manager-backend.service
-    - /etc/systemd/system/g5k-disk-manager-backend.service
-  - exec_in: chmod 0755 /usr/local/lib/g5k/g5k-manager.rb /usr/local/libexec/g5k-disk-manager-backend
-  - exec_in: systemctl enable g5k-disk-manager-backend.service
-- configure_nvidia_reset_mig:
-  - local2in:
-    - $${std_files_dir}/nvidia_configure/nvidia-reset-mig
-    - /usr/local/bin/nvidia-reset-mig
-  - local2in:
-    - $${std_files_dir}/nvidia_configure/nvidia-reset-mig.service
-    - /etc/systemd/system/nvidia-reset-mig.service
-  - exec_in: chmod 0755 /usr/local/bin/nvidia-reset-mig
-  - exec_in: systemctl enable nvidia-reset-mig.service
 - enable_cpupower_with_performance_governor:
   # same files as puppet env::base::enable_cpupower_with_performance_governor,
   # cpupower comes from linux-tools-generic

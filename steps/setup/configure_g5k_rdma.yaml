@@ -1,7 +1,8 @@
 # RDMA, InfiniBand and Omni-Path support, same configuration as the puppet
 # classes env::base::configure_ip_over_infiniband, configure_omnipath and
-# unlimited_memlock_for_infiniband (packages listed in the recipe). The IPoIB
-# addresses are set at deployment by g5k-postinstall --net hpc.
+# unlimited_memlock_for_infiniband (packages installed by
+# install_ubuntu_std_packages and configure_g5k_std_amd64). The IPoIB addresses
+# are set at deployment by g5k-postinstall --net hpc.
 
 - override_ibacm:
   # keeps ibacm.service out of the failed state without IB (bug 13013)

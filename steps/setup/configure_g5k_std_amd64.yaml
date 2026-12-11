@@ -1,0 +1,32 @@
+# std configuration for amd64 only, as the amd64 block of the puppet class
+# env::std (g5k-disk-manager-backend, nvidia-reset-mig) and
+# env::base::configure_omnipath (Omni-Path packages, only built for amd64).
+# Same files as these puppet classes.
+- puppet_files_dir: $${kameleon_data_dir}/setup/puppet/modules/env/files
+- std_files_dir: $${puppet_files_dir}/std
+
+- install_amd64_packages:
+  # ceph-fuse is not built for arm64 in noble
+  - apt-get_in: install ceph-fuse opa-address-resolution opa-fastfabric libopamgt0
+- configure_g5k_disk_manager_backend:
+  - exec_in: install -d -m 0755 /usr/local/libexec /usr/local/lib/g5k
+  - local2in:
+    - $${std_files_dir}/g5k-manager/lib/g5k-manager.rb
+    - /usr/local/lib/g5k/g5k-manager.rb
+  - local2in:
+    - $${std_files_dir}/g5k-manager/g5k-disk-manager-backend
+    - /usr/local/libexec/g5k-disk-manager-backend
+  - local2in:
+    - $${std_files_dir}/g5k-manager/g5k-disk-manager-backend.service
+    - /etc/systemd/system/g5k-disk-manager-backend.service
+  - exec_in: chmod 0755 /usr/local/lib/g5k/g5k-manager.rb /usr/local/libexec/g5k-disk-manager-backend
+  - exec_in: systemctl enable g5k-disk-manager-backend.service
+- configure_nvidia_reset_mig:
+  - local2in:
+    - $${std_files_dir}/nvidia_configure/nvidia-reset-mig
+    - /usr/local/bin/nvidia-reset-mig
+  - local2in:
+    - $${std_files_dir}/nvidia_configure/nvidia-reset-mig.service
+    - /etc/systemd/system/nvidia-reset-mig.service
+  - exec_in: chmod 0755 /usr/local/bin/nvidia-reset-mig
+  - exec_in: systemctl enable nvidia-reset-mig.service
