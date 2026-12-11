@@ -29,7 +29,7 @@ ENV_CONFIG = {
     '2404' => {
       'min'  => ARCHS_X_ARM,
       'nfs'  => ARCHS_X_ARM,
-      'std'  => ARCHS_X,
+      'std'  => ARCHS_X_ARM,
       'rocm' => ARCHS_X,
     },
     'l4t200435' => map_variants_to_archs(%w[big], ARCHS_ARM),
