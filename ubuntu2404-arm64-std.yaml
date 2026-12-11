@@ -1,0 +1,53 @@
+#==============================================================================
+# vim: softtabstop=2 shiftwidth=2 expandtab fenc=utf-8 cc=81 tw=80
+#==============================================================================
+#
+# DESCRIPTION: Ubuntu 24.04 arm64 std Grid'5000 environment
+#
+#==============================================================================
+---
+extend: ./ubuntu2404-arm64-nfs.yaml
+
+global:
+  # Grid'5000 environment variant
+  g5k_variant: std
+
+  # Generate only the appliance for bare-metal deployment, not for VMs.
+  appliance_formats: tar.zst
+
+  # no oar package for noble yet, use the trixie one (perl only)
+  g5k_oar_suite: trixie
+
+  # Grid'5000 Kadeploy environment parameters
+  # no bridged netplan in g5k-postinstall yet, --net hpc is ignored with
+  # netplan until its netplan support is merged in g5k-postinstall
+  g5k_postinst_script: g5k-postinstall --net netplan --net hpc --fstab nfs --restrict-user std --disk-aliases
+  # Disable cgroup v2 and force cgroup v1 - Bug #12723 and #18205
+  g5k_kernel_params: "modprobe.blacklist=nouveau systemd.unified_cgroup_hierarchy=false systemd.legacy_systemd_cgroup_controller=true SYSTEMD_CGROUP_ENABLE_LEGACY_FORCE=1"
+  # QEMU options
+  image_size: 30G
+  # Visibility override
+  g5k_visibility: shared
+
+bootstrap:
+  - "@base"
+
+setup:
+  - "@base"
+  # not in ubuntu2404-arm64-common, unlike x64: keeps cloud-init away from the
+  # netplan configuration and the hostname
+  - cloud_init
+  - install_ubuntu_std_packages
+  - install_g5k_std_packages
+  - disable_ndctl_monitor
+  - install_g5k_checks
+  - configure_oar_node
+  - configure_g5k_std_system
+  - configure_ubuntu_std
+  - configure_g5k_rdma
+  - set_g5k_networkd_hostname_hook
+  - disable_ubuntu_services
+  - set_and_clear_var_log
+
+export:
+  - "@base"
