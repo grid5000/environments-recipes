@@ -9,14 +9,15 @@
   pkgs,
   lib,
   ...
-}: let
+}:
+let
   version = "$GENERATED_ENV_VERSION";
   nixos_version = lib.trivial.release; # e.g. "26.05"
-  short_nixos_version = lib.replaceStrings ["."] [""] nixos_version;
+  short_nixos_version = lib.replaceStrings [ "." ] [ "" ] nixos_version;
   commitSha = "$CI_COMMIT_SHA";
   arch = if pkgs.stdenv.hostPlatform.isAarch64 then "arm64" else "x64";
-in {
-
+in
+{
   # The min variant only includes necessary packages
   environment.systemPackages = with pkgs; [
     inetutils # Network utilities, necessary to simplify automated testing with jenkins (to have ping6 available)
@@ -35,7 +36,11 @@ in {
   # Standard NixOS: hardware is defined via a specific hardware-configuration.nix per machine
   hardware.enableAllHardware = true;
   # Workaround G5K: For compatibility with RAID controller like on larochette (mpi3mr), pyxis (mpt3sas) and taurus (megaraid_sas)
-  boot.initrd.availableKernelModules = ["mpi3mr" "mpt3sas" "megaraid_sas"];
+  boot.initrd.availableKernelModules = [
+    "mpi3mr"
+    "mpt3sas"
+    "megaraid_sas"
+  ];
 
   services.openssh = {
     enable = true;
@@ -68,15 +73,14 @@ in {
 
   # Workaround G5K: On initial deployment, kadeploy will write the kernel parameters to kadeploy-cmdline.txt
   # Standard NixOS: boot.kernelParams is a static list of strings
-  boot.kernelParams = let
-    cmdlineFile = ./kadeploy-cmdline.txt;
-    rawParams = if builtins.pathExists cmdlineFile
-                then builtins.readFile cmdlineFile
-                else "";
-    paramsList = lib.splitString " " (lib.trim rawParams);
-    # Ignore empty parameters and the initial init= parameter
-    isWantedParam = x: x != "" && !(lib.hasPrefix "init=" x);
-  in
+  boot.kernelParams =
+    let
+      cmdlineFile = ./kadeploy-cmdline.txt;
+      rawParams = if builtins.pathExists cmdlineFile then builtins.readFile cmdlineFile else "";
+      paramsList = lib.splitString " " (lib.trim rawParams);
+      # Ignore empty parameters and the initial init= parameter
+      isWantedParam = x: x != "" && !(lib.hasPrefix "init=" x);
+    in
     builtins.filter isWantedParam paramsList;
 
   # We are using NetworkManager here since we already have a way to customize the connections through the g5k-postinstall
@@ -120,9 +124,16 @@ in {
   # Workaround G5K: Automatically merges all rules from ./udev_rules into the system udev rules
   # The udev_rules dir is populated during the g5k-postinstall
   # Standard NixOS: It may be simpler to use services.udev.extraRules for a few additions
-  services.udev.packages = if builtins.pathExists ./udev_rules then [
-    (pkgs.linkFarm "extra-udev-rules" [
-      { name = "etc/udev/rules.d"; path = ./udev_rules; }
-    ])
-  ] else [];
+  services.udev.packages =
+    if builtins.pathExists ./udev_rules then
+      [
+        (pkgs.linkFarm "extra-udev-rules" [
+          {
+            name = "etc/udev/rules.d";
+            path = ./udev_rules;
+          }
+        ])
+      ]
+    else
+      [ ];
 }

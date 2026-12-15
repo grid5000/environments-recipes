@@ -5,14 +5,16 @@
   inputs,
   lib,
   ...
-}: let
+}:
+let
   version = "$GENERATED_ENV_VERSION";
   nixos_version = lib.trivial.release; # e.g. "26.05"
-  short_nixos_version = lib.replaceStrings ["."] [""] nixos_version;
+  short_nixos_version = lib.replaceStrings [ "." ] [ "" ] nixos_version;
   pipelineId = "$CI_PIPELINE_ID";
   commitShortSha = "$CI_COMMIT_SHORT_SHA";
   arch = if pkgs.stdenv.hostPlatform.isAarch64 then "arm64" else "x64";
-in {
+in
+{
   imports = [
     ./configuration.nix
   ];
@@ -20,7 +22,8 @@ in {
   # Add build dependencies (required to rebuild some packages) to allows offline rebuilds on deployment
   # The simplest way to understand what packages to put below is to run (after a config change)
   # `nixos-rebuild --flake /etc/nixos#default dry-run` and to look below the output `these X paths will be fetched`
-  system.extraDependencies = with pkgs;
+  system.extraDependencies =
+    with pkgs;
     [
       # Build environments & interpreters
       stdenvNoCC
@@ -98,7 +101,7 @@ in {
     # ZSTD compression support
     compressCommand = "zstd -T0 --rm";
     compressionExtension = ".zst";
-    extraInputs = [pkgs.zstd];
+    extraInputs = [ pkgs.zstd ];
 
     extraCommands = pkgs.writeScript "extra-commands.sh" ''
       # Add necessary dirs for compatibility with g5k-postinstall to set the ssh host keys before the first boot and for network connections

@@ -1,4 +1,4 @@
-{inputs, config, ...}: {
+{ inputs, config, ... }: {
   virtualisation.vmVariant = {
     # Enable automatic login as root on the virtual console (TTY)
     services.getty.autologinUser = "root";
