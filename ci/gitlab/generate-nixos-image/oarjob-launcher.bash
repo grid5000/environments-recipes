@@ -12,7 +12,7 @@ echo "Job started on $(hostname -f)"
 echo "Installing nix on standard environment..."
 # We need super user rights to mount tmpfs and install nix
 sudo-g5k
-# There may not be enough space in / but we have a lot of RAM
+# There may not be enough space in / but we make sure to select a cluster that has enough of RAM for a tmpfs
 sudo mkdir -p /nix
 sudo mount -t tmpfs -o size=32G tmpfs /nix
 curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install | sh -s -- --daemon
@@ -28,6 +28,7 @@ source .env
 
 TARGET_DIR="$HOME/public/environments/pipelines/$CI_PIPELINE_ID-$CI_COMMIT_SHORT_SHA"
 
+# Remove old environments : files and empty directories older than 14 days
 echo "Removing old environments..."
 ssh ajenkins@nancy 'find public/environments/pipelines/ -type f -mtime +14 -print -delete'
 ssh ajenkins@nancy 'find public/environments/pipelines/ -type d -mtime +14 -empty -print -delete'
@@ -38,7 +39,9 @@ ssh ajenkins@nancy "mkdir -p $TARGET_DIR"
 # which lives on the /nix tmpfs mount; without -L rsync would just copy the dangling link.
 rsync -rLv result/ ajenkins@nancy:"$TARGET_DIR/"
 
-# If the user has specified a custom postinstall url, also generate a dsc with it.
+# If the pipeline was triggered with a custom postinstall branch
+# (CUSTOM_POSTINSTALL_BRANCH, propagated down as POSTINSTALL_FILE),
+# regenerate the dsc to point at that branch's postinstall archive.
 if [ -n "${POSTINSTALL_FILE:-}" ]; then
     CUSTOM_POSTINSTALL_URL="http://public.nancy.grid5000.fr/~ajenkins/environments/pipelines/$POSTINSTALL_FILE"
     echo "Creating a dsc with a custom postinstall script"
